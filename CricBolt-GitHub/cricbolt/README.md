@@ -1,0 +1,9 @@
+# CricBolt
+Mobile-first Vite website, not an APK. No fake posts or votes.
+1. Create a Supabase project. Open SQL Editor, paste supabase.sql and run once in a fresh project.
+2. Authentication > Users: create your email/password user and copy its UUID. In SQL Editor run: `insert into public.admins(id) values ('YOUR-USER-UUID');` Replace placeholder. Enable anonymous sign-ins for voting. Disable public email signups if not needed. Configure CAPTCHA/rate limits before public launch; anonymous identities can be recreated, so one vote per identity is not one vote per person.
+3. Copy project URL and publishable (or anon) key. Never use service role key. For local testing copy .env.example to .env and fill values; run npm install then npm run dev.
+4. Upload contents of this folder to GitHub repository root. In Vercel import repository, select Vite, build npm run build, output dist. Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY environment variables and deploy. Vercel Hobby is non-commercial; choose appropriate hosting for monetized use.
+5. Open /admin/login on deployed site. Create posts, choose category, upload image, paste HTML/CSS and publish. Feature a Today Match post and create its poll. Dates entered use your browser local timezone. Poll results refresh on vote or page reload.
+6. Replace public/app-ads.txt with actual AdMob seller line and redeploy. Check /app-ads.txt and configure developer website in Play Console. AdMob SDK and Android wrapper are separate; this package does not include them.
+7. Before launch add your actual privacy policy/contact details and test auth, publishing, voting, mobile layout and AdMob crawler. This starter has not been integration-tested against a live Supabase project. Article HTML is sandboxed and sanitized; some embeds/styles may not work. Polls have basic create/close controls, not full analytics. No live score API or live video.

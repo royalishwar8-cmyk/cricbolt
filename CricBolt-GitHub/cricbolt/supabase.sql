@@ -1,0 +1,17 @@
+create table public.admins (id uuid primary key references auth.users on delete cascade);
+create function public.is_admin() returns boolean language sql stable security definer set search_path='' as $$ select exists(select 1 from public.admins where id=auth.uid()) $$;
+alter table public.admins enable row level security;
+create table public.posts(id uuid primary key default gen_random_uuid(),title text not null,category text not null check(category in ('today-match','cricket-news','india-schedule','nepal-schedule')),image text,summary text,content text,featured boolean default false,status text not null check(status in ('draft','published')),created_at timestamptz default now());
+create table public.polls(id uuid primary key default gen_random_uuid(),post_id uuid unique not null references public.posts on delete cascade,question text not null,team_a text not null,team_b text not null,starts_at timestamptz not null,ends_at timestamptz not null,enabled boolean default true,check(ends_at>starts_at));
+create table public.votes(poll_id uuid references public.polls on delete cascade,user_id uuid references auth.users on delete cascade,choice integer check(choice in (1,2)),primary key(poll_id,user_id));
+alter table public.posts enable row level security; alter table public.polls enable row level security; alter table public.votes enable row level security;
+create policy published on public.posts for select using(status='published' or public.is_admin());
+create policy admin_posts on public.posts for all using(public.is_admin()) with check(public.is_admin());
+create policy visible_polls on public.polls for select using(public.is_admin() or exists(select 1 from public.posts where id=post_id and status='published'));
+create policy admin_polls on public.polls for all using(public.is_admin()) with check(public.is_admin());
+create function public.cast_vote(pid uuid,choice integer) returns void language plpgsql security definer set search_path='' as $$ begin if auth.uid() is null then raise exception 'Login required'; end if; if not exists(select 1 from public.polls p join public.posts s on s.id=p.post_id where p.id=pid and p.enabled and now()>=p.starts_at and now()<p.ends_at and s.status='published') then raise exception 'Poll closed'; end if; insert into public.votes values(pid,auth.uid(),choice) on conflict do nothing; if not found then raise exception 'You already voted'; end if; end $$;
+create function public.poll_totals(pid uuid) returns table(a bigint,b bigint) language sql stable security definer set search_path='' as $$ select count(*) filter(where v.choice=1),count(*) filter(where v.choice=2) from public.votes v join public.polls p on p.id=v.poll_id join public.posts s on s.id=p.post_id where v.poll_id=pid and (s.status='published' or public.is_admin()) $$;
+revoke all on function public.cast_vote(uuid,integer) from public,anon; grant execute on function public.cast_vote(uuid,integer) to authenticated;
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) values('images','images',true,5242880,array['image/jpeg','image/png','image/webp','image/gif']);
+create policy image_read on storage.objects for select using(bucket_id='images');
+create policy image_admin on storage.objects for all using(bucket_id='images' and public.is_admin()) with check(bucket_id='images' and public.is_admin());
