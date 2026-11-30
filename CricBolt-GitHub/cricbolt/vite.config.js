@@ -1,8 +1,5 @@
-vite.config.js
-import { defineConfig } from 'vite';
-
-export default defineConfig({
+export default {
   build: {
     target: 'esnext'
   }
-});
+};
